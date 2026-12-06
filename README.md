@@ -80,7 +80,7 @@ cp references/user-profile.md references/user-profile.local.md
 
 编辑 `references/user-profile.local.md`（已被 `.gitignore` 忽略，不会泄露隐私也不会影响后续 `git pull`），或者直接在对话里对 AI 说：
 
-> “帮我更新评审官的个人背景：我是独立开发者，关注 AI Agent 和海外 SaaS 增长，当前目标是 3 个月内做出第一个付费产品。”
+>“帮我更新评审官的个人背景：我是 [你的职业]，关注 [领域 A / 领域 B]，当前目标是 [具体目标]。”
 
 ## 使用方式
 
