@@ -1,0 +1,7 @@
+# Local personal profile (keeps private info out of git & avoids pull conflicts)
+references/user-profile.local.md
+
+# OS generated files
+.DS_Store
+Thumbs.db
+desktop.ini
