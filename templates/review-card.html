@@ -1,0 +1,1248 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>内容体检报告卡 · Content Value Report v3.0</title>
+  <style>
+    :root {
+      --bg-app: #ECEAE4;
+      --bg-panel: #FFFFFF;
+      --bg-card: #FAF9F6;
+      --bg-surface: #F2EFE9;
+      --ink: #141413;
+      --ink-muted: #5C5953;
+      --ink-subtle: #8C8880;
+      --border: #E2DDD3;
+      --border-strong: #C9C2B5;
+      --grade-color: #B45309;
+      --grade-bg: #FEF3C7;
+      --alert-red: #DC2626;
+      --alert-bg: #FEF2F2;
+      --alert-border: #FECACA;
+      --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Segoe UI", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg-app);
+      color: var(--ink);
+      min-height: 100vh;
+      display: flex;
+      line-height: 1.5;
+    }
+
+    .app-shell {
+      display: flex;
+      width: 100%;
+      min-height: 100vh;
+    }
+
+    /* Left Editor Sidebar */
+    .sidebar {
+      width: 390px;
+      flex-shrink: 0;
+      background: var(--bg-panel);
+      border-right: 1px solid var(--border);
+      padding: 20px;
+      overflow-y: auto;
+      max-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    body.clean-mode .sidebar { display: none; }
+
+    .sidebar-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+    }
+
+    .sidebar-header h1 {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .sidebar-header span {
+      font-size: 11px;
+      font-family: var(--font-mono);
+      background: var(--bg-surface);
+      padding: 2px 8px;
+      border-radius: 999px;
+      color: var(--ink-muted);
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: 1px solid var(--border-strong);
+      background: #fff;
+      color: var(--ink);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      transition: all 0.15s ease;
+    }
+
+    button:hover { background: var(--bg-surface); }
+
+    button.primary {
+      background: var(--ink);
+      color: #fff;
+      border-color: var(--ink);
+      flex: 1;
+      padding: 10px 14px;
+      font-size: 13px;
+    }
+
+    button.primary:hover { background: #2D2C29; }
+
+    button.preset-btn.active {
+      background: var(--ink);
+      color: #fff;
+      border-color: var(--ink);
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-muted);
+    }
+
+    input[type="text"],
+    input[type="number"],
+    select,
+    textarea {
+      width: 100%;
+      font-family: inherit;
+      font-size: 12px;
+      padding: 7px 10px;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      background: #fff;
+      color: var(--ink);
+    }
+
+    textarea { resize: vertical; min-height: 48px; }
+
+    .dim-editor {
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      border-radius: 8px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .dim-editor-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dim-editor-head span {
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .dim-editor-head input[type="number"] {
+      width: 68px;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-weight: 700;
+    }
+
+    /* Right Preview Stage */
+    .stage {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      position: relative;
+      overflow: auto;
+    }
+
+    .floating-exit-clean {
+      display: none;
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 50;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.12);
+    }
+
+    body.clean-mode .floating-exit-clean { display: inline-flex; }
+
+    .card-viewport {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform-origin: center center;
+    }
+
+    /* 3:4 Editorial Report Card (900 x 1200) */
+    .report-card {
+      width: 900px;
+      height: 1200px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 24px 60px rgba(20, 20, 19, 0.12);
+      padding: 46px 50px 38px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card-top-accent {
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 6px;
+      background: var(--grade-color);
+    }
+
+    .masthead {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 14px;
+      border-bottom: 1.5px solid var(--ink);
+    }
+
+    .masthead-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .masthead-brand {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .pill-group {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .pill {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 4px;
+      background: var(--bg-surface);
+      color: var(--ink-muted);
+      border: 1px solid var(--border);
+    }
+
+    .article-title {
+      font-size: 23px;
+      font-weight: 800;
+      line-height: 1.32;
+      color: var(--ink);
+      margin-top: 14px;
+      letter-spacing: -0.015em;
+    }
+
+    /* Hero Score Dashboard */
+    .hero-dashboard {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      padding: 18px 0 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .score-cluster {
+      display: flex;
+      align-items: baseline;
+      gap: 14px;
+    }
+
+    .score-number {
+      font-family: var(--font-mono);
+      font-size: 84px;
+      font-weight: 800;
+      line-height: 0.92;
+      letter-spacing: -0.04em;
+      color: var(--grade-color);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .score-denom {
+      font-family: var(--font-mono);
+      font-size: 22px;
+      font-weight: 600;
+      color: var(--ink-subtle);
+    }
+
+    .grade-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 7px 16px;
+      border-radius: 6px;
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--grade-color);
+      background: var(--grade-bg);
+      border: 1.5px solid var(--grade-color);
+      letter-spacing: 0.04em;
+    }
+
+    .decision-cluster {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+      text-align: right;
+    }
+
+    .read-mode-tag {
+      display: inline-block;
+      font-size: 16px;
+      font-weight: 800;
+      color: #fff;
+      background: var(--ink);
+      padding: 6px 14px;
+      border-radius: 6px;
+    }
+
+    .meta-subline {
+      font-size: 13px;
+      color: var(--ink-muted);
+      font-weight: 500;
+    }
+
+    /* Cap Warning Strip */
+    .cap-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--alert-bg);
+      border: 1.5px solid var(--alert-border);
+      border-left: 5px solid var(--alert-red);
+      color: var(--alert-red);
+      padding: 9px 14px;
+      border-radius: 6px;
+      margin-top: 12px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .cap-banner.hidden { display: none; }
+
+    /* TL;DR Box */
+    .tldr-box {
+      margin-top: 14px;
+      padding: 13px 16px;
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--ink);
+      border-radius: 6px;
+    }
+
+    .section-kicker {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--ink-subtle);
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .tldr-text {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.45;
+    }
+
+    /* 4-Dimension Breakdown */
+    .dims-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      margin-top: 16px;
+    }
+
+    .dim-card {
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 11px 15px;
+    }
+
+    .dim-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+
+    .dim-name-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dim-name {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+
+    .dim-channel {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      background: var(--bg-surface);
+      padding: 1px 7px;
+      border-radius: 4px;
+    }
+
+    .dim-score {
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--grade-color);
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 6px;
+      background: var(--bg-surface);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 7px;
+    }
+
+    .bar-fill {
+      height: 100%;
+      background: var(--grade-color);
+      border-radius: 999px;
+      transition: width 0.2s ease;
+    }
+
+    .dim-evidence {
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      line-height: 1.38;
+      margin-bottom: 2px;
+    }
+
+    .dim-comment {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--ink);
+      line-height: 1.38;
+    }
+
+    /* Bottom Takeaways & Fact-check */
+    .takeaways-box {
+      margin-top: 14px;
+      padding: 12px 16px;
+      background: var(--bg-surface);
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .takeaways-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-top: 4px;
+    }
+
+    .takeaways-list li {
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--ink);
+      display: flex;
+      gap: 8px;
+      line-height: 1.4;
+    }
+
+    .takeaway-num {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: var(--grade-color);
+      flex-shrink: 0;
+    }
+
+    .fact-line {
+      margin-top: 10px;
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      display: flex;
+      gap: 6px;
+      align-items: baseline;
+    }
+
+    .fact-line strong { color: var(--ink); flex-shrink: 0; }
+
+    /* Footer Watermark */
+    .card-footer {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--ink-subtle);
+      font-family: var(--font-mono);
+    }
+
+    @media (max-width: 1120px) {
+      .app-shell { flex-direction: column; }
+      .sidebar { width: 100%; max-height: none; border-right: none; border-bottom: 1px solid var(--border); }
+    }
+  </style>
+</head>
+<body>
+  <button class="floating-exit-clean" id="exitCleanBtn">退出纯净模式</button>
+
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <h1>小红书体检卡生成器</h1>
+        <span>3:4 · 900×1200</span>
+      </div>
+
+      <div class="field-group">
+        <label>快速切换测试样例</label>
+        <div class="btn-row">
+          <button class="preset-btn active" data-preset="capped55">55分 · 引流封顶</button>
+          <button class="preset-btn" data-preset="elite88">93分 · S级复盘</button>
+          <button class="preset-btn" data-preset="slop28">32分 · C级水文</button>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="primary" id="exportPngBtn">导出高清 PNG (1800×2400)</button>
+        <button id="toggleCleanBtn">纯净截图</button>
+      </div>
+
+      <div class="field-row">
+        <div class="field-group">
+          <label>来源平台</label>
+          <input type="text" id="inPlatform" />
+        </div>
+        <div class="field-group">
+          <label>内容体裁</label>
+          <input type="text" id="inGenre" />
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label>文章标题 / 主题</label>
+        <input type="text" id="inTitle" />
+      </div>
+
+      <div class="field-group">
+        <label>一句话脱水结论</label>
+        <textarea id="inTldr"></textarea>
+      </div>
+
+      <div class="field-row">
+        <div class="field-group">
+          <label>读法建议</label>
+          <input type="text" id="inReadMode" />
+        </div>
+        <div class="field-group">
+          <label>评分置信度</label>
+          <select id="inConfidence">
+            <option value="高">高</option>
+            <option value="中">中</option>
+            <option value="低">低</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label>毒点封顶规则（自动取 min）</label>
+        <select id="inCapRule">
+          <option value="none">无封顶（按 4 维求和）</option>
+          <option value="55">隐性引流钩子 → 封顶 55</option>
+          <option value="50">标题党 / 极端情绪煽动 → 封顶 50</option>
+          <option value="40">核心论据造假 / 致命事实错误 → 封顶 40</option>
+        </select>
+      </div>
+
+      <div class="dim-editor">
+        <div class="dim-editor-head">
+          <span>1. 信息密度 (0–25)</span>
+          <input type="number" id="inS1" min="0" max="25" />
+        </div>
+        <input type="text" id="inE1" placeholder="原文依据" />
+        <input type="text" id="inC1" placeholder="一句话犀利点评" />
+      </div>
+
+      <div class="dim-editor">
+        <div class="dim-editor-head">
+          <span>2. 证据与整合价值 (0–25)</span>
+          <input type="number" id="inS2" min="0" max="25" />
+        </div>
+        <input type="text" id="inCh2" placeholder="通道标签，如：通道 A · 命中 2/4" />
+        <input type="text" id="inE2" placeholder="原文依据" />
+        <input type="text" id="inC2" placeholder="一句话犀利点评" />
+      </div>
+
+      <div class="dim-editor">
+        <div class="dim-editor-head">
+          <span>3. 可迁移价值 (0–25)</span>
+          <input type="number" id="inS3" min="0" max="25" />
+        </div>
+        <input type="text" id="inE3" placeholder="原文依据" />
+        <input type="text" id="inC3" placeholder="一句话犀利点评" />
+      </div>
+
+      <div class="dim-editor">
+        <div class="dim-editor-head">
+          <span>4. 论证与事实严谨度 (0–25)</span>
+          <input type="number" id="inS4" min="0" max="25" />
+        </div>
+        <input type="text" id="inE4" placeholder="原文依据" />
+        <input type="text" id="inC4" placeholder="一句话犀利点评" />
+      </div>
+
+      <div class="field-group">
+        <label>脱水要点（每行 1 条，最多 3 条）</label>
+        <textarea id="inTakeaways" style="min-height: 72px;"></textarea>
+      </div>
+
+      <div class="field-group">
+        <label>关键论断核查</label>
+        <input type="text" id="inFactCheck" />
+      </div>
+
+      <div class="field-group">
+        <label>页脚水印</label>
+        <input type="text" id="inWatermark" />
+      </div>
+    </aside>
+
+    <main class="stage" id="stage">
+      <div class="card-viewport" id="cardViewport">
+        <article class="report-card" id="reportCard">
+          <div class="card-top-accent"></div>
+
+          <div>
+            <header class="masthead">
+              <div class="masthead-left">
+                <span class="masthead-brand">CONTENT VALUE REPORT · v3.0</span>
+              </div>
+              <div class="pill-group">
+                <span class="pill" id="outPlatform"></span>
+                <span class="pill" id="outGenre"></span>
+              </div>
+            </header>
+
+            <h2 class="article-title" id="outTitle"></h2>
+
+            <section class="hero-dashboard">
+              <div class="score-cluster">
+                <div class="score-number" id="outScore">55</div>
+                <div class="score-denom">/ 100</div>
+                <div class="grade-badge" id="outGrade">B 级</div>
+              </div>
+              <div class="decision-cluster">
+                <div class="read-mode-tag" id="outReadMode"></div>
+                <div class="meta-subline" id="outConfidence"></div>
+              </div>
+            </section>
+
+            <div class="cap-banner" id="outCapBanner">
+              <span id="outCapText"></span>
+              <span>CEILING CAP ACTIVE</span>
+            </div>
+
+            <section class="tldr-box">
+              <div class="section-kicker">5 秒脱水结论 · TL;DR</div>
+              <div class="tldr-text" id="outTldr"></div>
+            </section>
+
+            <section class="dims-grid" id="outDimsGrid"></section>
+
+            <section class="takeaways-box" id="outTakeawaysBox">
+              <div class="section-kicker">核心脱水要点</div>
+              <ul class="takeaways-list" id="outTakeawaysList"></ul>
+            </section>
+
+            <div class="fact-line">
+              <strong>关键论断核查：</strong>
+              <span id="outFactCheck"></span>
+            </div>
+          </div>
+
+          <footer class="card-footer">
+            <span id="outWatermark"></span>
+            <span>内容体检报告 · 仅作 5 秒粗筛参考</span>
+          </footer>
+        </article>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const PRESETS = {
+      capped55: {
+        platform: "小红书 · 图文笔记",
+        genre: "经验复盘",
+        title: "《我用 AI 副业 30 天赚到第一桶金：完整选品复盘》",
+        tldr: "前半段拆解了真实的跨境选品筛选逻辑，但最关键的选品脚本被刻意留白，结尾引导进 699 付费星球。",
+        readMode: "只读前半段，跳过结尾转化",
+        confidence: "高",
+        capRule: "55",
+        dims: [
+          { name: "信息密度", score: 21, channel: "", evidence: "第 1–4 段给出 3 条具体类目筛选条件", comment: "前半段干货扎实，后 30% 全是星球宣传铺垫。" },
+          { name: "证据与整合价值", score: 17, channel: "通道 A · 命中 2/4", evidence: "附图 2–3 展示后台类目数据，但无完整脚本", comment: "有真实后台数据支撑，但关键执行过程被藏起。" },
+          { name: "可迁移价值", score: 21, channel: "", evidence: "给出选品逻辑，但核心公式写“进群自取”", comment: "思路可直接借鉴，想落地仍需自己补脚本。" },
+          { name: "论证与事实严谨度", score: 17, channel: "", evidence: "附图样本仅单一类目，未交代季节性波动", comment: "逻辑基本自洽，但未说明冷启动试错成本。" }
+        ],
+        takeaways: [
+          "选品核心看退货率低于 8% 且近 30 天搜索环比增长的细分长尾词。",
+          "用排除法先剔除大牌垄断和需复杂售后的品类，聚焦 25–45 美元区间。",
+          "自动化筛选脚本与完整选品表被作者设为付费社群门槛，正文未公开。"
+        ],
+        factCheck: "“该类目平均毛利 42%”——未核实（仅见单店截图，未见行业大盘出处）。",
+        watermark: "GitHub · fantasy6165/content-value-reviewer"
+      },
+      elite88: {
+        platform: "X (Twitter) · 长文",
+        genre: "经验复盘",
+        title: "《一次线上 Redis 缓存雪崩排查：从 P99 飙升到 20 行限流止血》",
+        tldr: "完整复盘了一次生产级缓存雪崩的定位、3 次试错弯路与压测验证，并坦诚说明了方案的写并发副作用。",
+        readMode: "全文精读 · 建议收藏",
+        confidence: "高",
+        capRule: "none",
+        dims: [
+          { name: "信息密度", score: 24, channel: "", evidence: "全文 11 段无情绪废话，每段推进一次排查动作", comment: "删掉任何一段都会丢失关键排查上下文。" },
+          { name: "证据与整合价值", score: 24, channel: "通道 A · 命中 4/4", evidence: "含 Redis 7.2 版本、监控截图、20 行代码与 3 次错误尝试", comment: "硬核一手工程证据拉满，非真实踩坑写不出来。" },
+          { name: "可迁移价值", score: 23, channel: "", evidence: "第 7–9 段给出带抖动 TTL 与本地熔断完整参数", comment: "可直接复用到高并发读取服务防雪崩改造。" },
+          { name: "论证与事实严谨度", score: 22, channel: "", evidence: "第 10 段主动交代高写并发下的缓存一致性代价", comment: "因果严谨，不吹牛、主动写明方案适用边界。" }
+        ],
+        takeaways: [
+          "热点 Key 同时过期叠加重试风暴是雪崩主因，单纯加机器无法止血。",
+          "给过期时间增加 ±15% 随机抖动 + 进程内 Singleflight 合并回源请求。",
+          "文末提醒：强一致性写多读少业务不可直接套用本地短缓存方案。"
+        ],
+        factCheck: "“P99 从 1800ms 降至 42ms”——未核实（属作者单集群内部压测数据）。",
+        watermark: "GitHub · fantasy6165/content-value-reviewer"
+      },
+      slop28: {
+        platform: "公众号 · 爆文",
+        genre: "资讯解读",
+        title: "《再不用这 5 个 AI 神器，3 个月后你将被彻底淘汰！》",
+        tldr: "标题制造极端淘汰焦虑，正文把 5 个常见 AI 工具的官网简介拼成流水账，文末诱导评论扣 1 领资料。",
+        readMode: "直接跳过 · 别浪费时间",
+        confidence: "高",
+        capRule: "50",
+        dims: [
+          { name: "信息密度", score: 9, channel: "", evidence: "第 2–6 段均为官网一句话简介配空洞排比", comment: "1800 字里实质信息不到 100 字，其余全在凑情绪。" },
+          { name: "证据与整合价值", score: 4, channel: "通道 A/B · 命中 0/4", evidence: "无实测截图、无出处链接、无横向对比维度", comment: "既无亲手实测，也未做筛选对比，零整合增量。" },
+          { name: "可迁移价值", score: 9, channel: "", evidence: "仅列工具名字，关键工作流写“私信扣 1 领取”", comment: "照着文章本身无法复现任何具体操作。" },
+          { name: "论证与事实严谨度", score: 10, channel: "", evidence: "第 1 段称“不用必淘汰”，全文回避工具收费与局限", comment: "结论极端夸张，典型贩卖焦虑逻辑。" }
+        ],
+        takeaways: [],
+        factCheck: "“效率提升 10 倍”——不可核查（无测试方法与样本说明）。",
+        watermark: "GitHub · fantasy6165/content-value-reviewer"
+      }
+    };
+
+    const CAP_LABELS = {
+      "40": "致命事实错误",
+      "50": "标题党 / 极端情绪煽动",
+      "55": "隐性引流钩子"
+    };
+
+    const GRADE_TOKENS = {
+      S: { label: "S 级", color: "#0F766E", bg: "#CCFBF1" },
+      A: { label: "A 级", color: "#1D4ED8", bg: "#DBEAFE" },
+      B: { label: "B 级", color: "#B45309", bg: "#FEF3C7" },
+      C: { label: "C 级", color: "#BE123C", bg: "#FFE4E6" }
+    };
+
+    let state = JSON.parse(JSON.stringify(PRESETS.capped55));
+
+    const el = (id) => document.getElementById(id);
+
+    function clampScore(v) {
+      const n = parseInt(v, 10);
+      if (isNaN(n)) return 0;
+      return Math.max(0, Math.min(25, n));
+    }
+
+    function computeMetrics(s) {
+      const raw = s.dims.reduce((acc, d) => acc + clampScore(d.score), 0);
+      const capNum = s.capRule === "none" ? Infinity : parseInt(s.capRule, 10);
+      const capped = s.capRule !== "none" && raw > capNum;
+      const finalScore = Math.min(raw, capNum);
+      let grade = "C";
+      if (finalScore >= 85) grade = "S";
+      else if (finalScore >= 70) grade = "A";
+      else if (finalScore >= 50) grade = "B";
+      return { raw, capNum, capped, finalScore, grade };
+    }
+
+    function syncInputsFromState() {
+      el("inPlatform").value = state.platform;
+      el("inGenre").value = state.genre;
+      el("inTitle").value = state.title;
+      el("inTldr").value = state.tldr;
+      el("inReadMode").value = state.readMode;
+      el("inConfidence").value = state.confidence;
+      el("inCapRule").value = state.capRule;
+      el("inS1").value = state.dims[0].score;
+      el("inE1").value = state.dims[0].evidence;
+      el("inC1").value = state.dims[0].comment;
+      el("inS2").value = state.dims[1].score;
+      el("inCh2").value = state.dims[1].channel;
+      el("inE2").value = state.dims[1].evidence;
+      el("inC2").value = state.dims[1].comment;
+      el("inS3").value = state.dims[2].score;
+      el("inE3").value = state.dims[2].evidence;
+      el("inC3").value = state.dims[2].comment;
+      el("inS4").value = state.dims[3].score;
+      el("inE4").value = state.dims[3].evidence;
+      el("inC4").value = state.dims[3].comment;
+      el("inTakeaways").value = state.takeaways.join("\n");
+      el("inFactCheck").value = state.factCheck;
+      el("inWatermark").value = state.watermark;
+    }
+
+    function readStateFromInputs() {
+      state.platform = el("inPlatform").value;
+      state.genre = el("inGenre").value;
+      state.title = el("inTitle").value;
+      state.tldr = el("inTldr").value;
+      state.readMode = el("inReadMode").value;
+      state.confidence = el("inConfidence").value;
+      state.capRule = el("inCapRule").value;
+      state.dims[0].score = clampScore(el("inS1").value);
+      state.dims[0].evidence = el("inE1").value;
+      state.dims[0].comment = el("inC1").value;
+      state.dims[1].score = clampScore(el("inS2").value);
+      state.dims[1].channel = el("inCh2").value;
+      state.dims[1].evidence = el("inE2").value;
+      state.dims[1].comment = el("inC2").value;
+      state.dims[2].score = clampScore(el("inS3").value);
+      state.dims[2].evidence = el("inE3").value;
+      state.dims[2].comment = el("inC3").value;
+      state.dims[3].score = clampScore(el("inS4").value);
+      state.dims[3].evidence = el("inE4").value;
+      state.dims[3].comment = el("inC4").value;
+      state.takeaways = el("inTakeaways").value
+        .split("\n")
+        .map((x) => x.trim())
+        .filter(Boolean)
+        .slice(0, 3);
+      state.factCheck = el("inFactCheck").value;
+      state.watermark = el("inWatermark").value;
+      renderCard();
+    }
+
+    function renderCard() {
+      const m = computeMetrics(state);
+      const token = GRADE_TOKENS[m.grade];
+      document.documentElement.style.setProperty("--grade-color", token.color);
+      document.documentElement.style.setProperty("--grade-bg", token.bg);
+
+      el("outPlatform").textContent = state.platform || "全平台";
+      el("outGenre").textContent = state.genre || "综合";
+      el("outTitle").textContent = state.title;
+      el("outScore").textContent = m.finalScore;
+      el("outGrade").textContent = token.label;
+      el("outReadMode").textContent = state.readMode;
+      el("outConfidence").textContent = `原始分 ${m.raw} / 100 · 评分置信度：${state.confidence}`;
+
+      const banner = el("outCapBanner");
+      if (state.capRule !== "none") {
+        banner.classList.remove("hidden");
+        const ruleName = CAP_LABELS[state.capRule] || "毒点封顶";
+        if (m.capped) {
+          el("outCapText").textContent = `⚠ 触发封顶：${ruleName}（原始分 ${m.raw} → 封顶 ${m.capNum}）`;
+        } else {
+          el("outCapText").textContent = `⚠ 命中毒点：${ruleName}（上限 ${m.capNum}，当前分 ${m.raw} 未超上限）`;
+        }
+      } else {
+        banner.classList.add("hidden");
+      }
+
+      el("outTldr").textContent = state.tldr;
+
+      const grid = el("outDimsGrid");
+      grid.innerHTML = "";
+      state.dims.forEach((d) => {
+        const pct = Math.round((clampScore(d.score) / 25) * 100);
+        const card = document.createElement("div");
+        card.className = "dim-card";
+        card.innerHTML = `
+          <div class="dim-top">
+            <div class="dim-name-wrap">
+              <span class="dim-name">${escapeHtml(d.name)}</span>
+              ${d.channel ? `<span class="dim-channel">${escapeHtml(d.channel)}</span>` : ""}
+            </div>
+            <span class="dim-score">${d.score} / 25</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+          <div class="dim-evidence">依据：${escapeHtml(d.evidence)}</div>
+          <div class="dim-comment">${escapeHtml(d.comment)}</div>
+        `;
+        grid.appendChild(card);
+      });
+
+      const tBox = el("outTakeawaysBox");
+      const tList = el("outTakeawaysList");
+      tList.innerHTML = "";
+      if (state.takeaways.length > 0) {
+        tBox.style.display = "block";
+        state.takeaways.forEach((item, idx) => {
+          const li = document.createElement("li");
+          li.innerHTML = `<span class="takeaway-num">0${idx + 1}</span><span>${escapeHtml(item)}</span>`;
+          tList.appendChild(li);
+        });
+      } else {
+        tBox.style.display = "none";
+      }
+
+      el("outFactCheck").textContent = state.factCheck || "无明显待核实硬宣称";
+      el("outWatermark").textContent = state.watermark;
+      fitCardScale();
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function fitCardScale() {
+      const stage = el("stage");
+      const vp = el("cardViewport");
+      const availW = Math.max(320, stage.clientWidth - 48);
+      const availH = Math.max(420, stage.clientHeight - 48);
+      const scale = Math.min(1, availW / 900, availH / 1200);
+      vp.style.transform = `scale(${scale.toFixed(3)})`;
+      vp.style.width = `${Math.round(900 * scale)}px`;
+      vp.style.height = `${Math.round(1200 * scale)}px`;
+    }
+
+    /* Offline 1800x2400 Retina PNG Exporter via Canvas 2D */
+    function wrapLines(ctx, text, maxWidth, maxLines) {
+      const chars = Array.from(String(text || ""));
+      const lines = [];
+      let cur = "";
+      for (let i = 0; i < chars.length; i++) {
+        const next = cur + chars[i];
+        if (ctx.measureText(next).width > maxWidth && cur.length > 0) {
+          lines.push(cur);
+          cur = chars[i];
+          if (maxLines && lines.length >= maxLines) {
+            lines[lines.length - 1] = lines[lines.length - 1].slice(0, -1) + "…";
+            return lines;
+          }
+        } else {
+          cur = next;
+        }
+      }
+      if (cur) lines.push(cur);
+      return lines;
+    }
+
+    function drawRoundRect(ctx, x, y, w, h, r, fill, stroke, lineWidth) {
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, r);
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lineWidth || 1; ctx.stroke(); }
+    }
+
+    function exportPng() {
+      const m = computeMetrics(state);
+      const token = GRADE_TOKENS[m.grade];
+      const scale = 2;
+      const W = 900, H = 1200;
+      const canvas = document.createElement("canvas");
+      canvas.width = W * scale;
+      canvas.height = H * scale;
+      const ctx = canvas.getContext("2d");
+      ctx.scale(scale, scale);
+
+      const fontSans = '-apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
+      const fontMono = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+
+      // Card background
+      ctx.fillStyle = "#FAF9F6";
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = token.color;
+      ctx.fillRect(0, 0, W, 6);
+
+      const padX = 50;
+      const contentW = W - padX * 2;
+      let y = 44;
+
+      // Masthead
+      ctx.font = `700 13px ${fontMono}`;
+      ctx.fillStyle = "#141413";
+      ctx.fillText("CONTENT VALUE REPORT · v3.0", padX, y + 14);
+
+      ctx.font = `600 12px ${fontSans}`;
+      const genreW = ctx.measureText(state.genre).width + 20;
+      const platW = ctx.measureText(state.platform).width + 20;
+      drawRoundRect(ctx, W - padX - genreW, y - 2, genreW, 24, 4, "#F2EFE9", "#E2DDD3", 1);
+      ctx.fillStyle = "#5C5953";
+      ctx.fillText(state.genre, W - padX - genreW + 10, y + 14);
+
+      drawRoundRect(ctx, W - padX - genreW - 8 - platW, y - 2, platW, 24, 4, "#F2EFE9", "#E2DDD3", 1);
+      ctx.fillText(state.platform, W - padX - genreW - 8 - platW + 10, y + 14);
+
+      y += 30;
+      ctx.strokeStyle = "#141413";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(padX, y); ctx.lineTo(W - padX, y); ctx.stroke();
+
+      // Title
+      y += 28;
+      ctx.font = `800 23px ${fontSans}`;
+      ctx.fillStyle = "#141413";
+      const titleLines = wrapLines(ctx, state.title, contentW, 2);
+      titleLines.forEach((line) => {
+        ctx.fillText(line, padX, y);
+        y += 30;
+      });
+
+      // Hero Dashboard
+      y += 14;
+      ctx.font = `800 82px ${fontMono}`;
+      ctx.fillStyle = token.color;
+      const scoreStr = String(m.finalScore);
+      ctx.fillText(scoreStr, padX, y + 66);
+      const scoreW = ctx.measureText(scoreStr).width;
+
+      ctx.font = `600 22px ${fontMono}`;
+      ctx.fillStyle = "#8C8880";
+      ctx.fillText("/ 100", padX + scoreW + 10, y + 66);
+
+      const badgeX = padX + scoreW + 86;
+      drawRoundRect(ctx, badgeX, y + 26, 76, 40, 6, token.bg, token.color, 1.5);
+      ctx.font = `800 21px ${fontSans}`;
+      ctx.fillStyle = token.color;
+      ctx.fillText(token.label, badgeX + 16, y + 53);
+
+      // Right read mode
+      ctx.font = `800 16px ${fontSans}`;
+      const rmW = ctx.measureText(state.readMode).width + 28;
+      drawRoundRect(ctx, W - padX - rmW, y + 14, rmW, 34, 6, "#141413", null);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillText(state.readMode, W - padX - rmW + 14, y + 37);
+
+      ctx.font = `500 13px ${fontSans}`;
+      ctx.fillStyle = "#5C5953";
+      const subStr = `原始分 ${m.raw} / 100 · 评分置信度：${state.confidence}`;
+      const subW = ctx.measureText(subStr).width;
+      ctx.fillText(subStr, W - padX - subW, y + 68);
+
+      y += 86;
+      ctx.strokeStyle = "#E2DDD3";
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(padX, y); ctx.lineTo(W - padX, y); ctx.stroke();
+
+      // Cap Warning
+      if (state.capRule !== "none") {
+        y += 12;
+        drawRoundRect(ctx, padX, y, contentW, 38, 6, "#FEF2F2", "#FECACA", 1.5);
+        ctx.fillStyle = "#DC2626";
+        ctx.fillRect(padX, y, 5, 38);
+        ctx.font = `700 14px ${fontSans}`;
+        const ruleName = CAP_LABELS[state.capRule] || "毒点封顶";
+        const capTxt = m.capped
+          ? `⚠ 触发封顶：${ruleName}（原始分 ${m.raw} → 封顶 ${m.capNum}）`
+          : `⚠ 命中毒点：${ruleName}（上限 ${m.capNum}，当前分 ${m.raw} 未超上限）`;
+        ctx.fillText(capTxt, padX + 14, y + 24);
+        y += 42;
+      }
+
+      // TLDR Box
+      y += 12;
+      ctx.font = `700 16px ${fontSans}`;
+      const tldrLines = wrapLines(ctx, state.tldr, contentW - 34, 3);
+      const tldrH = 34 + tldrLines.length * 23;
+      drawRoundRect(ctx, padX, y, contentW, tldrH, 6, "#FFFFFF", "#E2DDD3", 1);
+      ctx.fillStyle = "#141413";
+      ctx.fillRect(padX, y, 4, tldrH);
+      ctx.font = `700 11px ${fontMono}`;
+      ctx.fillStyle = "#8C8880";
+      ctx.fillText("5 秒脱水结论 · TL;DR", padX + 16, y + 20);
+      ctx.font = `700 16px ${fontSans}`;
+      ctx.fillStyle = "#141413";
+      tldrLines.forEach((line, idx) => {
+        ctx.fillText(line, padX + 16, y + 43 + idx * 23);
+      });
+      y += tldrH + 14;
+
+      // 4 Dimensions
+      state.dims.forEach((d) => {
+        const cardH = 92;
+        drawRoundRect(ctx, padX, y, contentW, cardH, 8, "#FFFFFF", "#E2DDD3", 1);
+        ctx.font = `800 15px ${fontSans}`;
+        ctx.fillStyle = "#141413";
+        ctx.fillText(d.name, padX + 15, y + 23);
+
+        if (d.channel) {
+          const nw = ctx.measureText(d.name).width;
+          ctx.font = `600 11px ${fontSans}`;
+          const cw = ctx.measureText(d.channel).width + 14;
+          drawRoundRect(ctx, padX + 24 + nw, y + 9, cw, 18, 4, "#F2EFE9", null);
+          ctx.fillStyle = "#5C5953";
+          ctx.fillText(d.channel, padX + 31 + nw, y + 22);
+        }
+
+        ctx.font = `800 16px ${fontMono}`;
+        ctx.fillStyle = token.color;
+        const ds = `${d.score} / 25`;
+        ctx.fillText(ds, W - padX - 15 - ctx.measureText(ds).width, y + 23);
+
+        // Progress bar
+        drawRoundRect(ctx, padX + 15, y + 34, contentW - 30, 6, 3, "#F2EFE9", null);
+        const fillW = Math.max(4, Math.round(((contentW - 30) * clampScore(d.score)) / 25));
+        drawRoundRect(ctx, padX + 15, y + 34, fillW, 6, 3, token.color, null);
+
+        ctx.font = `500 12.5px ${fontSans}`;
+        ctx.fillStyle = "#5C5953";
+        const ev = wrapLines(ctx, `依据：${d.evidence}`, contentW - 30, 1)[0] || "";
+        ctx.fillText(ev, padX + 15, y + 58);
+
+        ctx.font = `600 13.5px ${fontSans}`;
+        ctx.fillStyle = "#141413";
+        const cm = wrapLines(ctx, d.comment, contentW - 30, 1)[0] || "";
+        ctx.fillText(cm, padX + 15, y + 79);
+
+        y += cardH + 10;
+      });
+
+      // Takeaways
+      if (state.takeaways.length > 0) {
+        y += 4;
+        const tkH = 34 + state.takeaways.length * 24;
+        drawRoundRect(ctx, padX, y, contentW, tkH, 8, "#F2EFE9", "#E2DDD3", 1);
+        ctx.font = `700 11px ${fontSans}`;
+        ctx.fillStyle = "#8C8880";
+        ctx.fillText("核心脱水要点", padX + 16, y + 20);
+        state.takeaways.forEach((item, idx) => {
+          const rowY = y + 42 + idx * 24;
+          ctx.font = `700 13px ${fontMono}`;
+          ctx.fillStyle = token.color;
+          ctx.fillText(`0${idx + 1}`, padX + 16, rowY);
+          ctx.font = `500 13.5px ${fontSans}`;
+          ctx.fillStyle = "#141413";
+          const line = wrapLines(ctx, item, contentW - 56, 1)[0] || "";
+          ctx.fillText(line, padX + 42, rowY);
+        });
+        y += tkH + 10;
+      }
+
+      // Fact check
+      ctx.font = `700 12.5px ${fontSans}`;
+      ctx.fillStyle = "#141413";
+      ctx.fillText("关键论断核查：", padX, y + 14);
+      ctx.font = `500 12.5px ${fontSans}`;
+      ctx.fillStyle = "#5C5953";
+      const fc = wrapLines(ctx, state.factCheck || "无明显待核实硬宣称", contentW - 95, 1)[0] || "";
+      ctx.fillText(fc, padX + 92, y + 14);
+
+      // Footer
+      const footY = H - 36;
+      ctx.strokeStyle = "#E2DDD3";
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(padX, footY - 18); ctx.lineTo(W - padX, footY - 18); ctx.stroke();
+      ctx.font = `500 12px ${fontMono}`;
+      ctx.fillStyle = "#8C8880";
+      ctx.fillText(state.watermark || "", padX, footY);
+      const rightTxt = "内容体检报告 · 仅作 5 秒粗筛参考";
+      ctx.fillText(rightTxt, W - padX - ctx.measureText(rightTxt).width, footY);
+
+      const link = document.createElement("a");
+      link.download = `content-review-card-${m.finalScore}.png`;
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+    }
+
+    // Event bindings
+    document.querySelectorAll(".preset-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".preset-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state = JSON.parse(JSON.stringify(PRESETS[btn.dataset.preset]));
+        syncInputsFromState();
+        renderCard();
+      });
+    });
+
+    [
+      "inPlatform", "inGenre", "inTitle", "inTldr", "inReadMode", "inConfidence",
+      "inCapRule", "inS1", "inE1", "inC1", "inS2", "inCh2", "inE2", "inC2",
+      "inS3", "inE3", "inC3", "inS4", "inE4", "inC4", "inTakeaways", "inFactCheck", "inWatermark"
+    ].forEach((id) => {
+      el(id).addEventListener("input", readStateFromInputs);
+      el(id).addEventListener("change", readStateFromInputs);
+    });
+
+    el("exportPngBtn").addEventListener("click", exportPng);
+    el("toggleCleanBtn").addEventListener("click", () => {
+      document.body.classList.add("clean-mode");
+      fitCardScale();
+    });
+    el("exitCleanBtn").addEventListener("click", () => {
+      document.body.classList.remove("clean-mode");
+      fitCardScale();
+    });
+
+    window.addEventListener("resize", fitCardScale);
+
+    syncInputsFromState();
+    renderCard();
+  </script>
+</body>
+</html>
